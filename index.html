@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리말 높임 표현 시뮬레이터 (주체·객체·상대 높임)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js CDN (효과음 생성용, 외부 오디오 파일 불필요) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Noto Sans KR (가독성이 뛰어난 한국어 고딕 폰트) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #f4f6f9;
+      color: #0f172a;
+      word-break: keep-all;
+    }
+
+    /* 부드러운 하이라이트 전환 애니메이션 */
+    .hl-token {
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: bottom;
+    }
+
+    .hl-pill {
+      transition: all 0.25s ease;
+    }
+
+    /* 토글 스위치 커스텀 스타일 */
+    .toggle-track {
+      transition: background-color 0.25s ease;
+    }
+    .toggle-thumb {
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* 퀴즈 카드 등장 애니메이션 */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-card {
+      animation: fadeSlideUp 0.3s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-indigo-200">
+
+  <!-- 상단 내비게이션 바 (교실 TV용 큰 버튼 및 명확한 대비) -->
+  <header class="bg-white border-b-2 border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+      <!-- 로고 및 제목 -->
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-black shadow-md">
+          국
+        </div>
+        <div>
+          <span class="inline-block text-sm sm:text-base font-bold text-indigo-600 tracking-wide">국어 문법 탐구 교실</span>
+          <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            우리말 높임 표현 시뮬레이터
+          </h1>
+        </div>
+      </div>
+
+      <!-- 모드 전환 탭 & 소리 설정 -->
+      <div class="flex flex-wrap items-center gap-3">
+        <nav class="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200" aria-label="학습 모드 선택">
+          <button
+            id="tab-simulator"
+            onclick="switchMode('simulator')"
+            class="px-5 py-3 rounded-xl text-lg sm:text-xl font-extrabold transition-all bg-indigo-600 text-white shadow-sm flex items-center gap-2"
+          >
+            <span>🎛️</span>
+            <span>높임법 시뮬레이터</span>
+          </button>
+          <button
+            id="tab-quiz"
+            onclick="switchMode('quiz')"
+            class="px-5 py-3 rounded-xl text-lg sm:text-xl font-extrabold transition-all text-slate-700 hover:text-slate-900 flex items-center gap-2"
+          >
+            <span>🃏</span>
+            <span>상황 카드 퀴즈 (5문제)</span>
+          </button>
+        </nav>
+
+        <!-- 효과음 켜기/끄기 버튼 -->
+        <button
+          id="btn-sound"
+          onclick="toggleSound()"
+          title="효과음 켜기/끄기"
+          class="p-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xl font-bold transition-colors"
+          aria-label="효과음 전환"
+        >
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ========================================================= -->
+    <!-- 1. 높임 표현 시뮬레이터 섹션                               -->
+    <!-- ========================================================= -->
+    <section id="view-simulator" class="space-y-6 sm:space-y-8 animate-card">
+
+      <!-- 상단 범례 및 수업 도구 바 -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 border-2 border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <!-- 색상 범례 -->
+        <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+          <span class="text-lg font-extrabold text-slate-700">색상 안내:</span>
+          <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-blue-100 text-blue-900 border-2 border-blue-400 text-lg font-extrabold">
+            <span class="w-3.5 h-3.5 rounded-full bg-blue-600"></span>
+            주체 높임 (께서, -시-)
+          </span>
+          <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 border-2 border-emerald-400 text-lg font-extrabold">
+            <span class="w-3.5 h-3.5 rounded-full bg-emerald-600"></span>
+            객체 높임 (께, 드리다)
+          </span>
+          <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 border-2 border-amber-400 text-lg font-extrabold">
+            <span class="w-3.5 h-3.5 rounded-full bg-amber-500"></span>
+            상대 높임 (-습니다)
+          </span>
+        </div>
+
+        <!-- 수업용 문법 꼬리표 표시 토글 -->
+        <div class="flex items-center gap-3">
+          <button
+            id="btn-toggle-labels"
+            onclick="toggleGrammarLabels()"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-lg font-bold transition-colors flex items-center gap-2 shadow-sm"
+          >
+            <span>🏷️</span>
+            <span id="label-toggle-text">문법 꼬리표 숨기기</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 대형 예문 전광판 (교실 TV 핵심 영역) -->
+      <div class="bg-white rounded-3xl p-6 sm:p-10 border-4 border-slate-300 shadow-lg text-center relative overflow-hidden">
+        <!-- 현재 상태 배지 -->
+        <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-6">
+          <span id="status-badge-subj" class="px-4 py-1.5 rounded-full text-base sm:text-lg font-extrabold bg-blue-600 text-white">
+            주체 높임 ON
+          </span>
+          <span id="status-badge-obj" class="px-4 py-1.5 rounded-full text-base sm:text-lg font-extrabold bg-emerald-600 text-white">
+            객체 높임 ON
+          </span>
+          <span id="status-badge-hear" class="px-4 py-1.5 rounded-full text-base sm:text-lg font-extrabold bg-amber-500 text-white">
+            상대 높임 ON
+          </span>
+        </div>
+
+        <!-- 실시간 변환 예문 출력 영역 -->
+        <div
+          id="sentence-display"
+          class="min-h-[140px] sm:min-h-[170px] flex flex-wrap items-end justify-center gap-x-3 sm:gap-x-5 gap-y-6 py-4 text-4xl sm:text-5xl lg:text-6xl font-black leading-tight tracking-tight"
+          aria-live="polite"
+        >
+          <!-- JavaScript로 동적 렌더링 -->
+        </div>
+
+        <!-- 형태소 결합 분석 바 (시+었=셨, 드리+었=드렸 원리 설명) -->
+        <div class="mt-8 pt-6 border-t-2 border-slate-100">
+          <p class="text-base sm:text-lg font-bold text-slate-500 mb-3">
+            🔍 서술어 형태소 결합 과정 한눈에 보기
+          </p>
+          <div
+            id="morpheme-breakdown"
+            class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-lg sm:text-2xl font-extrabold"
+          >
+            <!-- JavaScript로 동적 렌더링 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 3가지 높임법 스위치 컨트롤 패널 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
+
+        <!-- 1. 주체 높임 카드 (파란색) -->
+        <div
+          id="card-subj"
+          onclick="toggleHonorific('subject')"
+          role="switch"
+          aria-checked="true"
+          tabindex="0"
+          onkeydown="handleCardKey(event, 'subject')"
+          class="cursor-pointer select-none rounded-3xl p-6 sm:p-7 border-4 border-blue-500 bg-blue-50/70 shadow-md hover:shadow-lg transition-all flex flex-col justify-between"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <span class="px-3.5 py-1 rounded-xl bg-blue-600 text-white text-base sm:text-lg font-extrabold">
+                1. 주체 높임
+              </span>
+              <!-- 스위치 UI -->
+              <div id="switch-subj" class="toggle-track w-20 h-11 rounded-full bg-blue-600 p-1 flex items-center">
+                <div id="thumb-subj" class="toggle-thumb w-9 h-9 rounded-full bg-white shadow-md transform translate-x-9"></div>
+              </div>
+            </div>
+
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mb-2">
+              서술어의 주체(<span class="text-blue-700 underline decoration-4">할머니</span>) 높이기
+            </h2>
+            <p class="text-lg sm:text-xl text-slate-700 font-medium mb-5">
+              행동을 하는 주체인 <strong>할머니</strong>를 높일 때 켭니다.
+            </p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border-2 border-blue-200 space-y-2 text-lg sm:text-xl font-bold">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-600">주격 조사:</span>
+              <span>
+                <span class="text-slate-400 line-through mr-2">가</span>
+                <span class="text-blue-700 font-black">→ 께서</span>
+              </span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-600">선어말 어미:</span>
+              <span>
+                <span class="text-slate-400 mr-2">(없음)</span>
+                <span class="text-blue-700 font-black">→ -시-</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 객체 높임 카드 (초록색) -->
+        <div
+          id="card-obj"
+          onclick="toggleHonorific('object')"
+          role="switch"
+          aria-checked="true"
+          tabindex="0"
+          onkeydown="handleCardKey(event, 'object')"
+          class="cursor-pointer select-none rounded-3xl p-6 sm:p-7 border-4 border-emerald-500 bg-emerald-50/70 shadow-md hover:shadow-lg transition-all flex flex-col justify-between"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <span class="px-3.5 py-1 rounded-xl bg-emerald-600 text-white text-base sm:text-lg font-extrabold">
+                2. 객체 높임
+              </span>
+              <!-- 스위치 UI -->
+              <div id="switch-obj" class="toggle-track w-20 h-11 rounded-full bg-emerald-600 p-1 flex items-center">
+                <div id="thumb-obj" class="toggle-thumb w-9 h-9 rounded-full bg-white shadow-md transform translate-x-9"></div>
+              </div>
+            </div>
+
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mb-2">
+              서술어의 객체(<span class="text-emerald-700 underline decoration-4">선생님</span>) 높이기
+            </h2>
+            <p class="text-lg sm:text-xl text-slate-700 font-medium mb-5">
+              행동이 미치는 대상인 <strong>선생님</strong>을 높일 때 켭니다.
+            </p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border-2 border-emerald-200 space-y-2 text-lg sm:text-xl font-bold">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-600">부사격 조사:</span>
+              <span>
+                <span class="text-slate-400 line-through mr-2">에게</span>
+                <span class="text-emerald-700 font-black">→ 께</span>
+              </span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-600">특수 어휘:</span>
+              <span>
+                <span class="text-slate-400 line-through mr-2">주다</span>
+                <span class="text-emerald-700 font-black">→ 드리다</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 상대 높임 카드 (주황색) -->
+        <div
+          id="card-hear"
+          onclick="toggleHonorific('hearer')"
+          role="switch"
+          aria-checked="true"
+          tabindex="0"
+          onkeydown="handleCardKey(event, 'hearer')"
+          class="cursor-pointer select-none rounded-3xl p-6 sm:p-7 border-4 border-amber-500 bg-amber-50/70 shadow-md hover:shadow-lg transition-all flex flex-col justify-between"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <span class="px-3.5 py-1 rounded-xl bg-amber-500 text-white text-base sm:text-lg font-extrabold">
+                3. 상대 높임
+              </span>
+              <!-- 스위치 UI -->
+              <div id="switch-hear" class="toggle-track w-20 h-11 rounded-full bg-amber-500 p-1 flex items-center">
+                <div id="thumb-hear" class="toggle-thumb w-9 h-9 rounded-full bg-white shadow-md transform translate-x-9"></div>
+              </div>
+            </div>
+
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mb-2">
+              듣는 사람(<span class="text-amber-700 underline decoration-4">청자</span>) 높이기
+            </h2>
+            <p class="text-lg sm:text-xl text-slate-700 font-medium mb-5">
+              내 이야기를 듣는 <strong>상대방</strong>을 높일 때 켭니다.
+            </p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border-2 border-amber-200 space-y-2 text-lg sm:text-xl font-bold">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-600">종결 어미:</span>
+              <span>
+                <span class="text-slate-400 line-through mr-2">-다</span>
+                <span class="text-amber-700 font-black">→ -습니다</span>
+              </span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-600">상대 높임 등급:</span>
+              <span class="text-amber-700 font-black">해라체 → 하십시오체</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 하단 빠른 비교 프리셋 바 -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-lg sm:text-xl font-extrabold text-slate-800">
+          <span>⚡</span>
+          <span>수업용 빠른 설정:</span>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <button
+            onclick="setPreset(true, true, true)"
+            class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold shadow-sm transition-colors"
+          >
+            모두 켜기 (기본 예문)
+          </button>
+          <button
+            onclick="setPreset(false, false, false)"
+            class="px-5 py-3 rounded-2xl bg-slate-700 hover:bg-slate-800 text-white text-lg font-extrabold shadow-sm transition-colors"
+          >
+            모두 끄기 (안 높임)
+          </button>
+          <button
+            onclick="setPreset(true, false, false)"
+            class="px-4 py-3 rounded-2xl bg-blue-100 hover:bg-blue-200 text-blue-900 border-2 border-blue-300 text-lg font-extrabold transition-colors"
+          >
+            주체만 켜기
+          </button>
+          <button
+            onclick="setPreset(false, true, false)"
+            class="px-4 py-3 rounded-2xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-2 border-emerald-300 text-lg font-extrabold transition-colors"
+          >
+            객체만 켜기
+          </button>
+          <button
+            onclick="setPreset(false, false, true)"
+            class="px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 border-2 border-amber-300 text-lg font-extrabold transition-colors"
+          >
+            상대만 켜기
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 2. 상황 카드 5개 퀴즈 섹션                                -->
+    <!-- ========================================================= -->
+    <section id="view-quiz" class="hidden space-y-6 sm:space-y-8 animate-card">
+
+      <!-- 상단 카드 네비게이션 (상황 카드 1 ~ 5) -->
+      <div class="bg-white rounded-3xl p-4 sm:p-6 border-2 border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900 flex items-center gap-2">
+            <span>🃏</span>
+            <span>상황 카드에 알맞은 높임 표현 고르기</span>
+          </h2>
+          <div class="text-xl sm:text-2xl font-black text-indigo-600 bg-indigo-50 px-5 py-2 rounded-2xl border-2 border-indigo-200">
+            맞힌 카드: <span id="quiz-score">0</span> / 5
+          </div>
+        </div>
+
+        <!-- 5개 카드 선택 탭 -->
+        <div id="quiz-card-tabs" class="grid grid-cols-5 gap-2 sm:gap-4">
+          <!-- JavaScript로 5개 카드 버튼 생성 -->
+        </div>
+      </div>
+
+      <!-- 현재 선택된 상황 카드 문제 본문 -->
+      <div id="quiz-content-area" class="bg-white rounded-3xl p-6 sm:p-10 border-4 border-indigo-200 shadow-lg">
+        <!-- JavaScript로 동적 렌더링 -->
+      </div>
+
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 전역 상태 관리 (State)
+     * ============================================================================
+     */
+    const state = {
+      mode: 'simulator', // 'simulator' | 'quiz'
+      subject: true,     // 주체 높임 (할머니)
+      object: true,      // 객체 높임 (선생님)
+      hearer: true,      // 상대 높임 (듣는 사람)
+      showLabels: true,  // 문법 꼬리표 표시 여부
+      soundEnabled: true,
+      currentQuizIdx: 0,
+      quizAnswers: [null, null, null, null, null], // 사용자가 각 카드에서 선택한 보기 인덱스
+      quizSolved: [false, false, false, false, false]
+    };
+
+    /**
+     * ============================================================================
+     * 2. 효과음 유틸리티 (Tone.js 기반 - 외부 파일 없이 작동)
+     * ============================================================================
+     */
+    let synth = null;
+    function playTone(note, duration = '16n') {
+      if (!state.soundEnabled) return;
+      try {
+        if (typeof Tone !== 'undefined') {
+          if (Tone.context.state !== 'running') {
+            Tone.start();
+          }
+          if (!synth) {
+            synth = new Tone.Synth({
+              oscillator: { type: 'sine' },
+              envelope: { attack: 0.01, decay: 0.1, sustain: 0.05, release: 0.2 }
+            }).toDestination();
+            synth.volume.value = -10;
+          }
+          synth.triggerAttackRelease(note, duration);
+        }
+      } catch (e) {
+        // 오디오 컨텍스트 제한 환경에서도 오류 없이 무시
+      }
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      btn.textContent = state.soundEnabled ? '🔊' : '🔇';
+      if (state.soundEnabled) playTone('C5');
+    }
+
+    /**
+     * ============================================================================
+     * 3. 5개 상황 카드 퀴즈 데이터 정의
+     * ============================================================================
+     */
+    const quizCards = [
+      {
+        id: 1,
+        badge: '상황 카드 1',
+        title: '교장 선생님께 학교 소식을 말씀드릴 때',
+        icon: '🏫',
+        speaker: '나 (학급 대표)',
+        listener: '교장 선생님 (높임 대상 O)',
+        situationDesc: '학급 대표인 민수가 교장 선생님께 찾아가, 할머니께서 담임 선생님께 기증용 도서를 전달하신 일을 공손하게 말씀드리는 상황입니다.',
+        hints: {
+          subject: { label: '주체(할머니)', active: true, reason: '행동의 주체인 할머니를 높여야 하므로 "께서"와 "-시-"를 씁니다.' },
+          object: { label: '객체(선생님)', active: true, reason: '책을 받으시는 담임 선생님을 높여야 하므로 "께"와 "드리다"를 씁니다.' },
+          hearer: { label: '상대(교장 선생님)', active: true, reason: '이야기를 들으시는 교장 선생님을 높여야 하므로 "-습니다"를 씁니다.' }
+        },
+        options: [
+          {
+            text: '할머니께서 선생님께 책을 드리셨습니다.',
+            correct: true
+          },
+          {
+            text: '할머니께서 선생님께 책을 드리셨다.',
+            correct: false,
+            feedback: '교장 선생님께 직접 말씀드리는 상황이므로 상대 높임("-습니다")을 사용해야 해요!'
+          },
+          {
+            text: '할머니께서 선생님에게 책을 주셨습니다.',
+            correct: false,
+            feedback: '책을 받으시는 분이 선생님이므로 객체 높임("께", "드리다")을 써야 해요!'
+          },
+          {
+            text: '할머니가 선생님께 책을 드렸습니다.',
+            correct: false,
+            feedback: '책을 주신 분이 할머니이므로 주체 높임("께서", "-시-")을 써야 해요!'
+          }
+        ]
+      },
+      {
+        id: 2,
+        badge: '상황 카드 2',
+        title: '친한 친구에게 어제 있었던 일을 말할 때',
+        icon: '👫',
+        speaker: '나 (학생)',
+        listener: '친한 친구 지호 (높임 대상 X)',
+        situationDesc: '쉬는 시간에 단짝 친구 지호에게 "어제 우리 할머니께서 담임 선생님께 책을 전해주셨어!"라고 편하게 이야기하는 상황입니다.',
+        hints: {
+          subject: { label: '주체(할머니)', active: true, reason: '친구에게 말하더라도 문장의 주체인 할머니는 높여야 하므로 "께서"와 "-시-"를 씁니다.' },
+          object: { label: '객체(선생님)', active: true, reason: '책을 받으신 담임 선생님도 높여야 하므로 "께"와 "드리다"를 씁니다.' },
+          hearer: { label: '상대(친한 친구)', active: false, reason: '듣는 사람이 친한 친구이므로 상대 높임("-습니다")을 쓰지 않고 "-다"를 씁니다.' }
+        },
+        options: [
+          {
+            text: '할머니께서 선생님께 책을 드리셨습니다.',
+            correct: false,
+            feedback: '듣는 사람이 친한 친구이므로 "-습니다" 대신 예사로운 종결 어미("-다")가 자연스러워요!'
+          },
+          {
+            text: '할머니께서 선생님께 책을 드리셨다.',
+            correct: true
+          },
+          {
+            text: '할머니가 선생님에게 책을 주었다.',
+            correct: false,
+            feedback: '친구에게 말하더라도 문장 속 인물인 할머니(주체)와 선생님(객체)은 높여야 해요!'
+          },
+          {
+            text: '할머니가 선생님께 책을 드렸다.',
+            correct: false,
+            feedback: '할머니를 높이는 주체 높임("께서", "-시-")이 빠져 있어요!'
+          }
+        ]
+      },
+      {
+        id: 3,
+        badge: '상황 카드 3',
+        title: '어머니께 할머니와 어린 사촌 동생 일을 말씀드릴 때',
+        icon: '🏡',
+        speaker: '나 (학생)',
+        listener: '어머니 (높임 대상 O)',
+        situationDesc: '할머니께서 어린 사촌 동생(유진)에게 동화책을 선물로 주신 일을 어머니께 말씀드리는 상황입니다.',
+        hints: {
+          subject: { label: '주체(할머니)', active: true, reason: '책을 주신 주체인 할머니를 높여야 하므로 "께서"와 "-시-"를 씁니다.' },
+          object: { label: '객체(어린 동생)', active: false, reason: '책을 받는 대상은 어린 사촌 동생이므로 객체 높임("께", "드리다")을 쓰지 않고 "에게", "주다"를 씁니다.' },
+          hearer: { label: '상대(어머니)', active: true, reason: '듣는 분이 어머니이므로 상대 높임("-습니다")을 씁니다.' }
+        },
+        options: [
+          {
+            text: '할머니께서 동생에게 책을 주셨습니다.',
+            correct: true
+          },
+          {
+            text: '할머니께서 동생께 책을 드리셨습니다.',
+            correct: false,
+            feedback: '책을 받는 대상은 어린 동생이므로 "께"와 "드리다" 대신 "에게"와 "주다"를 써야 해요!'
+          },
+          {
+            text: '할머니께서 동생에게 책을 주셨다.',
+            correct: false,
+            feedback: '어머니께 말씀드리는 상황이므로 상대 높임("-습니다")을 써야 해요!'
+          },
+          {
+            text: '할머니가 동생에게 책을 주었습니다.',
+            correct: false,
+            feedback: '주체인 할머니를 높이는 "께서"와 "-시-"가 빠져 있어요!'
+          }
+        ]
+      },
+      {
+        id: 4,
+        badge: '상황 카드 4',
+        title: '담임 선생님께 내 동생의 심부름을 말씀드릴 때',
+        icon: '📚',
+        speaker: '나 (학생)',
+        listener: '담임 선생님 (높임 대상 O)',
+        situationDesc: '내 남동생이 음악 선생님께 악보 책을 전달해 드린 일을 담임 선생님께 말씀드리는 상황입니다.',
+        hints: {
+          subject: { label: '주체(내 동생)', active: false, reason: '행동의 주체가 내 동생이므로 주체 높임("께서", "-시-")을 쓰지 않습니다.' },
+          object: { label: '객체(음악 선생님)', active: true, reason: '책을 받으신 분이 음악 선생님이므로 객체 높임("께", "드리다")을 씁니다.' },
+          hearer: { label: '상대(담임 선생님)', active: true, reason: '말씀을 들으시는 분이 담임 선생님이므로 상대 높임("-습니다")을 씁니다.' }
+        },
+        options: [
+          {
+            text: '동생께서 선생님께 책을 드리셨습니다.',
+            correct: false,
+            feedback: '행동의 주체가 내 동생이므로 "께서"와 "-시-"를 쓰면 어색해요!'
+          },
+          {
+            text: '동생이 선생님에게 책을 주었습니다.',
+            correct: false,
+            feedback: '책을 받으신 분이 선생님이므로 객체 높임("께", "드리다")을 써야 해요!'
+          },
+          {
+            text: '동생이 선생님께 책을 드렸습니다.',
+            correct: true
+          },
+          {
+            text: '동생이 선생님께 책을 드렸다.',
+            correct: false,
+            feedback: '담임 선생님께 말씀드리는 상황이므로 상대 높임("-습니다")을 써야 해요!'
+          }
+        ]
+      },
+      {
+        id: 5,
+        badge: '상황 카드 5',
+        title: '일기장에 동생과 친구의 일을 기록할 때',
+        icon: '✏️',
+        speaker: '나 (글쓴이)',
+        listener: '일기장 / 독자 불특정 (높임 대상 X)',
+        situationDesc: '오늘 밤 내 일기장에 "내 동생이 친구에게 만화책을 빌려주었다."라는 내용을 기록하는 상황입니다.',
+        hints: {
+          subject: { label: '주체(내 동생)', active: false, reason: '주체가 동생이므로 주체 높임을 쓰지 않습니다.' },
+          object: { label: '객체(친구)', active: false, reason: '객체가 친구이므로 객체 높임을 쓰지 않습니다.' },
+          hearer: { label: '상대(일기장)', active: false, reason: '혼자 쓰는 일기장이므로 상대 높임("-습니다")을 쓰지 않고 "-다"를 씁니다.' }
+        },
+        options: [
+          {
+            text: '동생이 친구에게 책을 주었다.',
+            correct: true
+          },
+          {
+            text: '동생이 친구께 책을 드렸다.',
+            correct: false,
+            feedback: '책을 받은 대상이 친구이므로 객체 높임("께", "드리다")은 쓰지 않아요!'
+          },
+          {
+            text: '동생께서 친구에게 책을 주셨다.',
+            correct: false,
+            feedback: '주체가 동생이므로 주체 높임("께서", "-시-")은 쓰지 않아요!'
+          },
+          {
+            text: '동생이 친구에게 책을 주었습니다.',
+            correct: false,
+            feedback: '혼자 쓰는 일기장에서는 보통 "-다"(해라체)를 사용해요!'
+          }
+        ]
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 4. 시뮬레이터 렌더링 로직
+     * ============================================================================
+     */
+    function renderSimulator() {
+      const { subject, object, hearer, showLabels } = state;
+
+      // 1) 상단 상태 배지 업데이트
+      updateBadge('status-badge-subj', subject, '주체 높임', 'bg-blue-600 text-white', 'bg-slate-200 text-slate-600');
+      updateBadge('status-badge-obj', object, '객체 높임', 'bg-emerald-600 text-white', 'bg-slate-200 text-slate-600');
+      updateBadge('status-badge-hear', hearer, '상대 높임', 'bg-amber-500 text-white', 'bg-slate-200 text-slate-600');
+
+      // 2) 스위치 카드 스타일 업데이트
+      updateSwitchCard('subj', subject, 'blue');
+      updateSwitchCard('obj', object, 'emerald');
+      updateSwitchCard('hear', hearer, 'amber');
+
+      // 3) 문장 토큰 구성 및 색상 하이라이트 생성
+      // 주어부: 할머니 + [께서 | 가]
+      const subjParticleHTML = subject
+        ? buildToken('께서', '주체 조사', 'bg-blue-100 text-blue-800 border-b-4 border-blue-600 px-2.5 py-1 rounded-xl', 'bg-blue-600 text-white', showLabels)
+        : buildToken('가', '주격 조사', 'text-slate-500 px-1 py-1', 'bg-slate-200 text-slate-600', showLabels);
+
+      // 부사어부(객체): 선생님 + [께 | 에게]
+      const objParticleHTML = object
+        ? buildToken('께', '객체 조사', 'bg-emerald-100 text-emerald-800 border-b-4 border-emerald-600 px-2.5 py-1 rounded-xl', 'bg-emerald-600 text-white', showLabels)
+        : buildToken('에게', '부사격 조사', 'text-slate-500 px-1 py-1', 'bg-slate-200 text-slate-600', showLabels);
+
+      // 서술어부 조합 계산 (8가지 경우의 수)
+      let verbPartsHTML = '';
+      let morphemeHTML = '';
+
+      if (object && subject) {
+        // 드리- + -시- + -었- + [습니다 | 다] -> 드리셨습니다 / 드리셨다
+        const stemPart = buildToken('드리', '객체 특수어휘', 'bg-emerald-100 text-emerald-800 border-b-4 border-emerald-600 px-2 py-1 rounded-l-xl', 'bg-emerald-600 text-white', showLabels);
+        const preEndingPart = buildToken('셨', '주체(-시-)+과거', 'bg-blue-100 text-blue-800 border-b-4 border-blue-600 px-2 py-1', 'bg-blue-600 text-white', showLabels);
+        const endingPart = hearer
+          ? buildToken('습니다.', '상대 종결어미', 'bg-amber-100 text-amber-900 border-b-4 border-amber-500 px-2.5 py-1 rounded-r-xl', 'bg-amber-500 text-white', showLabels)
+          : buildToken('다.', '해라체 어미', 'text-slate-600 px-1.5 py-1', 'bg-slate-200 text-slate-600', showLabels);
+
+        verbPartsHTML = `<div class="inline-flex items-end gap-0.5">${stemPart}${preEndingPart}${endingPart}</div>`;
+        morphemeHTML = `
+          <span class="px-3.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300">드리- (객체 높임)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl bg-blue-100 text-blue-900 border border-blue-300">-시- (주체 높임)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-300">-었- (과거)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl ${hearer ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-600 border border-slate-300'}">${hearer ? '-습니다 (상대 높임)' : '-다 (안 높임)'}</span>
+        `;
+      } else if (!object && subject) {
+        // 주- + -시- + -었- + [습니다 | 다] -> 주셨습니다 / 주셨다
+        const stemPart = buildToken('주', '기본 어휘', 'text-slate-700 px-1.5 py-1', 'bg-slate-200 text-slate-600', showLabels);
+        const preEndingPart = buildToken('셨', '주체(-시-)+과거', 'bg-blue-100 text-blue-800 border-b-4 border-blue-600 px-2 py-1 rounded-l-xl', 'bg-blue-600 text-white', showLabels);
+        const endingPart = hearer
+          ? buildToken('습니다.', '상대 종결어미', 'bg-amber-100 text-amber-900 border-b-4 border-amber-500 px-2.5 py-1 rounded-r-xl', 'bg-amber-500 text-white', showLabels)
+          : buildToken('다.', '해라체 어미', 'text-slate-600 px-1.5 py-1', 'bg-slate-200 text-slate-600', showLabels);
+
+        verbPartsHTML = `<div class="inline-flex items-end gap-0.5">${stemPart}${preEndingPart}${endingPart}</div>`;
+        morphemeHTML = `
+          <span class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-300">주- (안 높임)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl bg-blue-100 text-blue-900 border border-blue-300">-시- (주체 높임)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-300">-었- (과거)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl ${hearer ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-600 border border-slate-300'}">${hearer ? '-습니다 (상대 높임)' : '-다 (안 높임)'}</span>
+        `;
+      } else if (object && !subject) {
+        // 드리- + -었- + [습니다 | 다] -> 드렸습니다 / 드렸다
+        const stemPart = buildToken('드렸', '객체(드리-)+과거', 'bg-emerald-100 text-emerald-800 border-b-4 border-emerald-600 px-2.5 py-1 rounded-l-xl', 'bg-emerald-600 text-white', showLabels);
+        const endingPart = hearer
+          ? buildToken('습니다.', '상대 종결어미', 'bg-amber-100 text-amber-900 border-b-4 border-amber-500 px-2.5 py-1 rounded-r-xl', 'bg-amber-500 text-white', showLabels)
+          : buildToken('다.', '해라체 어미', 'text-slate-600 px-1.5 py-1', 'bg-slate-200 text-slate-600', showLabels);
+
+        verbPartsHTML = `<div class="inline-flex items-end gap-0.5">${stemPart}${endingPart}</div>`;
+        morphemeHTML = `
+          <span class="px-3.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300">드리- (객체 높임)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-300">-었- (과거)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl ${hearer ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-600 border border-slate-300'}">${hearer ? '-습니다 (상대 높임)' : '-다 (안 높임)'}</span>
+        `;
+      } else {
+        // 주- + -었- + [습니다 | 다] -> 주었습니다 / 주었다
+        const stemPart = buildToken('주었', '기본 어휘+과거', 'text-slate-700 px-1.5 py-1', 'bg-slate-200 text-slate-600', showLabels);
+        const endingPart = hearer
+          ? buildToken('습니다.', '상대 종결어미', 'bg-amber-100 text-amber-900 border-b-4 border-amber-500 px-2.5 py-1 rounded-xl', 'bg-amber-500 text-white', showLabels)
+          : buildToken('다.', '해라체 어미', 'text-slate-600 px-1.5 py-1', 'bg-slate-200 text-slate-600', showLabels);
+
+        verbPartsHTML = `<div class="inline-flex items-end gap-0.5">${stemPart}${endingPart}</div>`;
+        morphemeHTML = `
+          <span class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-300">주- (안 높임)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-300">-었- (과거)</span>
+          <span class="text-slate-400">+</span>
+          <span class="px-3.5 py-1.5 rounded-xl ${hearer ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-600 border border-slate-300'}">${hearer ? '-습니다 (상대 높임)' : '-다 (안 높임)'}</span>
+        `;
+      }
+
+      // 최종 문장 조립
+      const sentenceDisplay = document.getElementById('sentence-display');
+      sentenceDisplay.innerHTML = `
+        <div class="inline-flex items-end">
+          <span class="text-slate-900 py-1">할머니</span>
+          ${subjParticleHTML}
+        </div>
+        <div class="inline-flex items-end">
+          <span class="text-slate-900 py-1">선생님</span>
+          ${objParticleHTML}
+        </div>
+        <div class="inline-flex items-end">
+          <span class="text-slate-900 py-1">책을</span>
+        </div>
+        ${verbPartsHTML}
+      `;
+
+      document.getElementById('morpheme-breakdown').innerHTML = morphemeHTML;
+    }
+
+    /**
+     * 문장 내 개별 형태소 토큰 HTML 생성 헬퍼
+     */
+    function buildToken(text, label, textClass, labelClass, showLabels) {
+      const labelHTML = showLabels
+        ? `<span class="hl-pill text-xs sm:text-sm font-extrabold px-2.5 py-0.5 rounded-full mb-1.5 whitespace-nowrap shadow-xs ${labelClass}">${label}</span>`
+        : '';
+      return `
+        <span class="hl-token">
+          ${labelHTML}
+          <span class="${textClass}">${text}</span>
+        </span>
+      `;
+    }
+
+    /**
+     * 상단 상태 배지 스타일 업데이트 헬퍼
+     */
+    function updateBadge(id, isOn, title, onClass, offClass) {
+      const el = document.getElementById(id);
+      el.className = `px-4 py-1.5 rounded-full text-base sm:text-lg font-extrabold transition-colors ${isOn ? onClass : offClass}`;
+      el.textContent = `${title} ${isOn ? 'ON' : 'OFF'}`;
+    }
+
+    /**
+     * 스위치 카드 시각 상태 업데이트 헬퍼
+     */
+    function updateSwitchCard(key, isOn, color) {
+      const card = document.getElementById(`card-${key}`);
+      const track = document.getElementById(`switch-${key}`);
+      const thumb = document.getElementById(`thumb-${key}`);
+
+      card.setAttribute('aria-checked', isOn ? 'true' : 'false');
+
+      const colorMap = {
+        blue: {
+          cardOn: 'border-blue-500 bg-blue-50/70',
+          trackOn: 'bg-blue-600'
+        },
+        emerald: {
+          cardOn: 'border-emerald-500 bg-emerald-50/70',
+          trackOn: 'bg-emerald-600'
+        },
+        amber: {
+          cardOn: 'border-amber-500 bg-amber-50/70',
+          trackOn: 'bg-amber-500'
+        }
+      };
+
+      if (isOn) {
+        card.className = `cursor-pointer select-none rounded-3xl p-6 sm:p-7 border-4 ${colorMap[color].cardOn} shadow-md hover:shadow-lg transition-all flex flex-col justify-between`;
+        track.className = `toggle-track w-20 h-11 rounded-full ${colorMap[color].trackOn} p-1 flex items-center`;
+        thumb.className = 'toggle-thumb w-9 h-9 rounded-full bg-white shadow-md transform translate-x-9';
+      } else {
+        card.className = 'cursor-pointer select-none rounded-3xl p-6 sm:p-7 border-4 border-slate-200 bg-white opacity-80 hover:opacity-100 shadow-sm transition-all flex flex-col justify-between';
+        track.className = 'toggle-track w-20 h-11 rounded-full bg-slate-300 p-1 flex items-center';
+        thumb.className = 'toggle-thumb w-9 h-9 rounded-full bg-white shadow-md transform translate-x-0';
+      }
+    }
+
+    /**
+     * 높임법 토글 이벤트 핸들러
+     */
+    function toggleHonorific(type) {
+      state[type] = !state[type];
+      playTone(state[type] ? 'E5' : 'C4');
+      renderSimulator();
+    }
+
+    function handleCardKey(event, type) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        toggleHonorific(type);
+      }
+    }
+
+    function setPreset(subj, obj, hear) {
+      state.subject = subj;
+      state.object = obj;
+      state.hearer = hear;
+      playTone('G5');
+      renderSimulator();
+    }
+
+    function toggleGrammarLabels() {
+      state.showLabels = !state.showLabels;
+      document.getElementById('label-toggle-text').textContent = state.showLabels
+        ? '문법 꼬리표 숨기기'
+        : '문법 꼬리표 보기';
+      playTone('D5');
+      renderSimulator();
+    }
+
+    /**
+     * ============================================================================
+     * 5. 모드 전환 (시뮬레이터 <-> 상황 카드 퀴즈)
+     * ============================================================================
+     */
+    function switchMode(newMode) {
+      state.mode = newMode;
+      const simSection = document.getElementById('view-simulator');
+      const quizSection = document.getElementById('view-quiz');
+      const tabSim = document.getElementById('tab-simulator');
+      const tabQuiz = document.getElementById('tab-quiz');
+
+      if (newMode === 'simulator') {
+        simSection.classList.remove('hidden');
+        quizSection.classList.add('hidden');
+        tabSim.className = 'px-5 py-3 rounded-xl text-lg sm:text-xl font-extrabold transition-all bg-indigo-600 text-white shadow-sm flex items-center gap-2';
+        tabQuiz.className = 'px-5 py-3 rounded-xl text-lg sm:text-xl font-extrabold transition-all text-slate-700 hover:text-slate-900 flex items-center gap-2';
+        renderSimulator();
+      } else {
+        simSection.classList.add('hidden');
+        quizSection.classList.remove('hidden');
+        tabQuiz.className = 'px-5 py-3 rounded-xl text-lg sm:text-xl font-extrabold transition-all bg-indigo-600 text-white shadow-sm flex items-center gap-2';
+        tabSim.className = 'px-5 py-3 rounded-xl text-lg sm:text-xl font-extrabold transition-all text-slate-700 hover:text-slate-900 flex items-center gap-2';
+        renderQuiz();
+      }
+      playTone('F5');
+    }
+
+    /**
+     * ============================================================================
+     * 6. 상황 카드 5개 퀴즈 렌더링 로직
+     * ============================================================================
+     */
+    function renderQuiz() {
+      // 맞힌 점수 업데이트
+      const score = state.quizSolved.filter(Boolean).length;
+      document.getElementById('quiz-score').textContent = score;
+
+      // 상단 5개 상황 카드 탭 렌더링
+      const tabsContainer = document.getElementById('quiz-card-tabs');
+      tabsContainer.innerHTML = quizCards.map((card, idx) => {
+        const isCurrent = idx === state.currentQuizIdx;
+        const isSolved = state.quizSolved[idx];
+        const hasWrongAttempt = state.quizAnswers[idx] !== null && !isSolved;
+
+        let btnClass = 'py-3.5 px-2 sm:px-4 rounded-2xl border-3 font-extrabold text-base sm:text-xl transition-all flex flex-col sm:flex-row items-center justify-center gap-1.5 ';
+        if (isCurrent) {
+          btnClass += 'bg-indigo-600 text-white border-indigo-700 shadow-md scale-[1.02]';
+        } else if (isSolved) {
+          btnClass += 'bg-emerald-50 text-emerald-900 border-emerald-400 hover:bg-emerald-100';
+        } else if (hasWrongAttempt) {
+          btnClass += 'bg-amber-50 text-amber-900 border-amber-400 hover:bg-amber-100';
+        } else {
+          btnClass += 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
+        }
+
+        const statusIcon = isSolved ? '✅' : (hasWrongAttempt ? '🔄' : card.icon);
+
+        return `
+          <button onclick="selectQuizCard(${idx})" class="${btnClass}">
+            <span>${statusIcon}</span>
+            <span>카드 ${card.id}</span>
+          </button>
+        `;
+      }).join('');
+
+      // 현재 선택된 상황 카드 렌더링
+      const card = quizCards[state.currentQuizIdx];
+      const selectedOptIdx = state.quizAnswers[state.currentQuizIdx];
+      const isSolved = state.quizSolved[state.currentQuizIdx];
+
+      const optionsHTML = card.options.map((opt, oIdx) => {
+        const isChosen = selectedOptIdx === oIdx;
+        let optStyle = 'w-full text-left p-5 sm:p-6 rounded-2xl border-3 text-xl sm:text-2xl lg:text-3xl font-extrabold transition-all flex items-center justify-between gap-4 ';
+
+        if (isChosen) {
+          if (opt.correct) {
+            optStyle += 'bg-emerald-100 border-emerald-600 text-emerald-950 shadow-md';
+          } else {
+            optStyle += 'bg-rose-100 border-rose-500 text-rose-950';
+          }
+        } else if (isSolved && opt.correct) {
+          optStyle += 'bg-emerald-50 border-emerald-500 text-emerald-900';
+        } else {
+          optStyle += 'bg-slate-50 hover:bg-indigo-50 border-slate-300 hover:border-indigo-400 text-slate-900 cursor-pointer';
+        }
+
+        const badgeNum = ['①', '②', '③', '④'][oIdx];
+        const rightMark = isChosen
+          ? (opt.correct ? '<span class="text-3xl">⭕</span>' : '<span class="text-3xl">❌</span>')
+          : '';
+
+        return `
+          <button onclick="answerQuiz(${oIdx})" class="${optStyle}">
+            <div class="flex items-center gap-3 sm:gap-4">
+              <span class="text-indigo-600 font-black">${badgeNum}</span>
+              <span>${opt.text}</span>
+            </div>
+            ${rightMark}
+          </button>
+        `;
+      }).join('');
+
+      // 선택 결과 피드백 박스
+      let feedbackHTML = '';
+      if (selectedOptIdx !== null) {
+        const chosenOpt = card.options[selectedOptIdx];
+        if (chosenOpt.correct) {
+          feedbackHTML = `
+            <div class="mt-8 p-6 sm:p-7 rounded-3xl bg-emerald-50 border-3 border-emerald-400 space-y-4 animate-card">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h4 class="text-2xl sm:text-3xl font-black text-emerald-900 flex items-center gap-2">
+                  <span>🎉</span>
+                  <span>정답입니다! 상황에 딱 맞는 높임 표현이에요.</span>
+                </h4>
+                ${state.currentQuizIdx < quizCards.length - 1
+                  ? `<button onclick="selectQuizCard(${state.currentQuizIdx + 1})" class="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xl font-extrabold shadow-md transition-colors">다음 카드 (${state.currentQuizIdx + 2}번) →</button>`
+                  : `<button onclick="resetQuiz()" class="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xl font-extrabold shadow-md transition-colors">🔄 처음부터 다시 풀기</button>`
+                }
+              </div>
+
+              <!-- 3가지 높임법 상세 해설 -->
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                <div class="p-4 rounded-2xl bg-white border-2 border-blue-200">
+                  <div class="font-black text-lg text-blue-700 mb-1">
+                    주체 높임: ${card.hints.subject.active ? '켜짐 (O)' : '꺼짐 (X)'}
+                  </div>
+                  <p class="text-base sm:text-lg text-slate-700 font-medium">${card.hints.subject.reason}</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-white border-2 border-emerald-200">
+                  <div class="font-black text-lg text-emerald-700 mb-1">
+                    객체 높임: ${card.hints.object.active ? '켜짐 (O)' : '꺼짐 (X)'}
+                  </div>
+                  <p class="text-base sm:text-lg text-slate-700 font-medium">${card.hints.object.reason}</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-white border-2 border-amber-200">
+                  <div class="font-black text-lg text-amber-700 mb-1">
+                    상대 높임: ${card.hints.hearer.active ? '켜짐 (O)' : '꺼짐 (X)'}
+                  </div>
+                  <p class="text-base sm:text-lg text-slate-700 font-medium">${card.hints.hearer.reason}</p>
+                </div>
+              </div>
+            </div>
+          `;
+        } else {
+          feedbackHTML = `
+            <div class="mt-8 p-6 rounded-3xl bg-rose-50 border-3 border-rose-300 animate-card">
+              <h4 class="text-xl sm:text-2xl font-black text-rose-900 mb-2 flex items-center gap-2">
+                <span>💡</span>
+                <span>아쉬워요! 다시 한 번 생각해 볼까요?</span>
+              </h4>
+              <p class="text-lg sm:text-xl text-rose-800 font-bold">
+                ${chosenOpt.feedback}
+              </p>
+            </div>
+          `;
+        }
+      }
+
+      const contentArea = document.getElementById('quiz-content-area');
+      contentArea.innerHTML = `
+        <div class="animate-card">
+          <!-- 상황 카드 헤더 -->
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b-2 border-slate-100">
+            <div class="flex items-center gap-4">
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-indigo-100 text-4xl sm:text-5xl flex items-center justify-center shadow-inner">
+                ${card.icon}
+              </div>
+              <div>
+                <span class="inline-block px-3.5 py-1 rounded-xl bg-indigo-600 text-white text-base sm:text-lg font-extrabold mb-1.5">
+                  ${card.badge} / 5
+                </span>
+                <h3 class="text-2xl sm:text-4xl font-black text-slate-900">
+                  ${card.title}
+                </h3>
+              </div>
+            </div>
+          </div>
+
+          <!-- 화자 / 청자 정보 배지 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 my-6">
+            <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 border-2 border-slate-200 flex items-center gap-3">
+              <span class="text-3xl">🗣️</span>
+              <div>
+                <span class="block text-sm sm:text-base font-bold text-slate-500">말하는 사람 (화자)</span>
+                <span class="text-xl sm:text-2xl font-black text-slate-900">${card.speaker}</span>
+              </div>
+            </div>
+            <div class="p-4 sm:p-5 rounded-2xl bg-amber-50/70 border-2 border-amber-200 flex items-center gap-3">
+              <span class="text-3xl">👂</span>
+              <div>
+                <span class="block text-sm sm:text-base font-bold text-amber-800">듣는 사람 (청자)</span>
+                <span class="text-xl sm:text-2xl font-black text-slate-900">${card.listener}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 상황 설명 말풍선 -->
+          <div class="p-5 sm:p-6 rounded-3xl bg-indigo-50/60 border-2 border-indigo-200 mb-8">
+            <p class="text-xl sm:text-2xl font-bold text-slate-800 leading-relaxed">
+              “${card.situationDesc}”
+            </p>
+          </div>
+
+          <!-- 선택지 목록 -->
+          <div class="space-y-3.5">
+            <p class="text-lg sm:text-xl font-extrabold text-slate-600 mb-2">
+              이 상황에 알맞은 문장을 고르세요:
+            </p>
+            ${optionsHTML}
+          </div>
+
+          <!-- 정답/오답 피드백 -->
+          ${feedbackHTML}
+        </div>
+      `;
+    }
+
+    function selectQuizCard(idx) {
+      state.currentQuizIdx = idx;
+      playTone('D5');
+      renderQuiz();
+    }
+
+    function answerQuiz(optIdx) {
+      const card = quizCards[state.currentQuizIdx];
+      state.quizAnswers[state.currentQuizIdx] = optIdx;
+
+      if (card.options[optIdx].correct) {
+        state.quizSolved[state.currentQuizIdx] = true;
+        playTone('G5', '8n');
+      } else {
+        playTone('A3', '8n');
+      }
+      renderQuiz();
+    }
+
+    function resetQuiz() {
+      state.currentQuizIdx = 0;
+      state.quizAnswers = [null, null, null, null, null];
+      state.quizSolved = [false, false, false, false, false];
+      playTone('C5');
+      renderQuiz();
+    }
+
+    // 초기 화면 렌더링
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSimulator();
+    });
+  </script>
+</body>
+</html>
